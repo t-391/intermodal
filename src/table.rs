@@ -42,7 +42,12 @@ impl Table {
     ));
   }
 
-  pub(crate) fn directory(&mut self, name: &'static str, root: &str, mut files: Vec<FilePath>) {
+  pub(crate) fn directory(
+    &mut self,
+    name: &'static str,
+    root: &str,
+    mut files: Vec<(FilePath, Bytes)>,
+  ) {
     files.sort();
     self.rows.push((
       name,
@@ -95,12 +100,12 @@ impl Table {
         }
         Value::Directory { root, files } => {
           let mut tree = Tree::new(root);
-          for file in files {
-            tree.insert(file.components());
+          for (file, size) in files {
+            tree.insert(file.components(), *size);
           }
           let lines = tree.lines();
 
-          for (i, (last, name)) in lines.iter().enumerate() {
+          for (i, (last, name, size)) in lines.iter().enumerate() {
             if i == 0 {
               write!(out, "  ")?;
             } else {
@@ -122,7 +127,11 @@ impl Table {
               }
             }
 
-            writeln!(out, "{name}")?;
+            if let Some(size) = size {
+              writeln!(out, "{name} ({size})")?;
+            } else {
+              writeln!(out, "{name}")?;
+            }
           }
         }
         Value::Scalar(scalar) => writeln!(out, "  {scalar}")?,
@@ -175,7 +184,7 @@ impl Table {
           writeln!(out)?;
         }
         Value::Directory { root, files } => {
-          for (i, file) in files.iter().enumerate() {
+          for (i, (file, _size)) in files.iter().enumerate() {
             if i > 0 {
               write!(out, "\t")?;
             }
@@ -206,12 +215,16 @@ enum Value {
   Tiers(Vec<(String, Vec<String>)>),
   Size(Bytes),
   List(Vec<String>),
-  Directory { root: String, files: Vec<FilePath> },
+  Directory {
+    root: String,
+    files: Vec<(FilePath, Bytes)>,
+  },
 }
 
 struct Tree<'name> {
   name: &'name str,
   children: Vec<Tree<'name>>,
+  size: Option<Bytes>,
 }
 
 impl<'name> Tree<'name> {
@@ -219,11 +232,13 @@ impl<'name> Tree<'name> {
     Self {
       name,
       children: Vec::new(),
+      size: None,
     }
   }
 
-  fn insert(&mut self, file: &'name [String]) {
+  fn insert(&mut self, file: &'name [String], size: Bytes) {
     if file.is_empty() {
+      self.size = Some(size);
       return;
     }
 
@@ -231,26 +246,30 @@ impl<'name> Tree<'name> {
 
     for child in &mut self.children {
       if child.name == head {
-        child.insert(&file[1..]);
+        child.insert(&file[1..], size);
         return;
       }
     }
 
     let mut child = Self::new(head);
-    child.insert(&file[1..]);
+    child.insert(&file[1..], size);
 
     self.children.push(child);
   }
 
-  fn lines(&self) -> Vec<(Vec<bool>, &'name str)> {
+  fn lines(&self) -> Vec<(Vec<bool>, &'name str, Option<Bytes>)> {
     let mut lines = Vec::new();
     let mut last = Vec::new();
     self.lines_inner(&mut last, &mut lines);
     lines
   }
 
-  fn lines_inner(&self, last: &mut Vec<bool>, lines: &mut Vec<(Vec<bool>, &'name str)>) {
-    lines.push((last.clone(), self.name));
+  fn lines_inner(
+    &self,
+    last: &mut Vec<bool>,
+    lines: &mut Vec<(Vec<bool>, &'name str, Option<Bytes>)>,
+  ) {
+    lines.push((last.clone(), self.name, self.size));
     last.push(false);
     for (i, child) in self.children.iter().enumerate() {
       if i == self.children.len() - 1 {
@@ -306,9 +325,9 @@ mod tests {
       "Files",
       "Foo",
       vec![
-        FilePath::from_components(&["a", "b"]),
-        FilePath::from_components(&["a", "c"]),
-        FilePath::from_components(&["d"]),
+        (FilePath::from_components(&["a", "b"]), Bytes(1)),
+        (FilePath::from_components(&["a", "c"]), Bytes(2)),
+        (FilePath::from_components(&["d"]), Bytes(1024)),
       ],
     );
     tab_delimited(&table, "files\tFoo/a/b\tFoo/a/c\tFoo/d\n");
@@ -317,9 +336,9 @@ mod tests {
       "\
 Files  Foo
        ├─a
-       │ ├─b
-       │ └─c
-       └─d
+       │ ├─b (1 byte)
+       │ └─c (2 bytes)
+       └─d (1 KiB)
 ",
     );
   }

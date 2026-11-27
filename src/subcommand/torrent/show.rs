@@ -585,7 +585,8 @@ files\tNAME
 "udp://announce.example:1337","announce_list":[["http://a.example:4567",
 "https://b.example:77"],["udp://c.example:88"]],"update_url":"https://update.example/",
 "dht_nodes":["node.example:12","1.1.1.1:16","[2001:db8:85a3::8a2e:370]:7334"],
-"piece_size":16384,"piece_count":2,"file_count":1,"files":["NAME"]}"#
+"piece_size":16384,"piece_count":2,"file_count":1,"files":["NAME"],
+"per_file_sizes":[32768]}"#
         .replace('\n', "");
       want.push('\n');
       let mut env = TestEnvBuilder::new()
@@ -612,7 +613,8 @@ files\tNAME
 "created_by":null,"source":null,"info_hash":"a9105b0ff5f7cefeee5599ed7831749be21cc04e",
 "torrent_size":85,"content_size":5,"private":false,"tracker":null,"announce_list":[],
 "update_url":null,"dht_nodes":[],"piece_size":1024,"piece_count":1,"file_count":1,
-"files":["NAME"]}"#
+"files":["NAME"],
+"per_file_sizes":[5]}"#
         .replace('\n', "");
       want.push('\n');
       let mut env = TestEnvBuilder::new()

@@ -1687,9 +1687,9 @@ Content Size  9 bytes
  Piece Count  1
   File Count  3
        Files  foo
-              ├─a
-              ├─h
-              └─x
+              ├─a (3 bytes)
+              ├─h (3 bytes)
+              └─x (3 bytes)
 ",
       consts::CREATED_BY_DEFAULT,
       212 + consts::CREATED_BY_DEFAULT.len()

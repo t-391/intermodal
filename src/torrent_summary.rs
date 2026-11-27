@@ -25,6 +25,7 @@ pub(crate) struct TorrentSummaryJson {
   piece_count: usize,
   file_count: usize,
   files: Vec<String>,
+  per_file_sizes: Vec<u64>,
 }
 
 impl TorrentSummary {
@@ -161,7 +162,7 @@ impl TorrentSummary {
           &self.metainfo.info.name,
           files
             .iter()
-            .map(|file_info| file_info.path.clone())
+            .map(|file_info| (file_info.path.clone(), file_info.length))
             .collect(),
         );
       }
@@ -178,8 +179,12 @@ impl TorrentSummary {
   }
 
   fn torrent_summary_data(&self) -> TorrentSummaryJson {
-    let (file_count, files) = match &self.metainfo.info.mode {
-      Mode::Single { .. } => (1, vec![self.metainfo.info.name.clone()]),
+    let (file_count, files, per_file_sizes) = match &self.metainfo.info.mode {
+      Mode::Single { length, .. } => (
+        1,
+        vec![self.metainfo.info.name.clone()],
+        vec![length.count()],
+      ),
       Mode::Multiple { files } => (
         files.len(),
         files
@@ -194,6 +199,10 @@ impl TorrentSummary {
                 .display()
             )
           })
+          .collect(),
+        files
+          .iter()
+          .map(|file_info| file_info.length.count())
           .collect(),
       ),
     };
@@ -228,6 +237,7 @@ impl TorrentSummary {
       piece_count: self.metainfo.info.pieces.count(),
       file_count,
       files,
+      per_file_sizes,
     }
   }
 }
